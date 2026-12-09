@@ -1,0 +1,13 @@
+{
+  "repo": {
+    "owner": "",
+    "name": "",
+    "branch": "main"
+  },
+  "seguridad": {
+    "salt": "vKlVa3Lz8mveO768ijKG0g==",
+    "iteraciones": 310000,
+    "verificador": "Tlrot+ZQsOWissc8vnC9g+bptzXIHa1d3QFHrB6TxCQ="
+  },
+  "tokenCifrado": null
+}

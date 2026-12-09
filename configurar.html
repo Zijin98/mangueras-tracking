@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurar guardado · Tracking de mangueras</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9e6e0,#151412);--pn:light-dark(#fff,#1f1d1b);--ink:light-dark(#111,#eeebe6);--mut:light-dark(#5d5952,#a7a29a);--ln:light-dark(#cfcac2,#3a3733);--ac:#c8371e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+header{background:var(--ink);color:var(--bg);padding:14px max(4vw,16px)}header a{color:inherit;text-decoration:none;font-weight:800;font-size:20px}header b{color:var(--ac)}
+main{max-width:760px;margin:0 auto;padding:28px max(4vw,16px) 64px}h1{font-size:30px;line-height:1.1;margin:0 0 8px}
+fieldset{border:1px solid var(--ln);background:var(--pn);border-radius:6px;padding:16px;margin:18px 0}legend{font-weight:600;padding:0 6px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut);margin-bottom:12px}input{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--ln);border-radius:6px;background:var(--pn);color:var(--ink)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
+.btn{min-height:44px;padding:8px 18px;border:1.5px solid var(--ac);background:var(--ac);color:#fff;border-radius:6px;font:inherit;font-weight:600;cursor:pointer}
+.err{color:var(--ac);font-weight:600}.ok{padding:14px;border-radius:6px;background:light-dark(#e3f1e6,#173321);color:light-dark(#1d5b2c,#9fdcae);font-weight:600}
+small{color:var(--mut)}ol li{margin:6px 0}pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--pn);border:1px solid var(--ln);padding:12px}
+</style>
+</head>
+<body>
+<header><a href="./">Tracking de <b>mangueras</b></a></header>
+<main>
+<p><small>Configuración (solo administrador)</small></p>
+<h1>Activar el guardado en línea</h1>
+<p>Con esto, todo lo que se registre en la app (posiciones, inspecciones, fallas, reemplazos, horómetros) se guarda en el archivo <code>data/mangueras.json</code> del repositorio. Se hace una sola vez, y otra vez cuando venza el token.</p>
+<ol>
+<li>Crea un token en GitHub: <i>Settings → Developer settings → Personal access tokens → Fine-grained tokens</i>, con acceso solo a este repositorio y el permiso <b>Contents: Read and write</b>.</li>
+<li>Pégalo abajo junto con la contraseña de edición y pulsa <b>Probar y guardar</b>.</li>
+<li>El token queda cifrado con la contraseña: nadie puede usarlo sin conocerla.</li>
+</ol>
+<form id="f" novalidate>
+<fieldset><legend>Repositorio</legend><div class="g2">
+<label>Usuario u organización de GitHub<input id="owner" autocomplete="off" spellcheck="false" required></label>
+<label>Nombre del repositorio<input id="name" autocomplete="off" spellcheck="false" required></label>
+<label>Rama<input id="branch" autocomplete="off" spellcheck="false" value="main"></label></div></fieldset>
+<fieldset><legend>Acceso</legend>
+<label>Token de GitHub<input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required></label>
+<label>Contraseña de edición<input id="clave" type="password" autocomplete="new-password" required><small>La que usarán técnicos y planeadores para guardar. Mínimo 8 caracteres.</small></label>
+<label id="campo-actual" hidden>Contraseña actual<input id="actual" type="password" autocomplete="current-password"><small>La contraseña nueva es distinta a la actual: escribe la actual para autorizar el cambio.</small></label>
+</fieldset>
+<p class="err" id="err" hidden></p><p id="prog"></p>
+<p><a href="./">Volver al inicio</a> &nbsp; <button class="btn" id="ok" type="submit">Probar y guardar</button></p>
+<div id="res"></div>
+</form>
+</main>
+<script type="module">
+import { derivarMaestra, verificador, claveAES, cifrar, nuevaSalt } from './js/cripto.js';
+import { Repo, datosRepo } from './js/github.js';
+const $ = (s) => document.querySelector(s);
+const cfg = await (await fetch('data/config.json?t=' + Date.now(), { cache: 'no-store' })).json();
+const r0 = datosRepo(cfg);
+$('#owner').value = r0.owner || ''; $('#name').value = r0.name || ''; $('#branch').value = r0.branch || 'main';
+const err = (t) => { $('#err').textContent = t; $('#err').hidden = !t; };
+const prog = (t) => { $('#prog').textContent = t; };
+$('#f').addEventListener('submit', async (e) => {
+  e.preventDefault(); err(''); $('#res').innerHTML = '';
+  const owner = $('#owner').value.trim(), name = $('#name').value.trim(), branch = $('#branch').value.trim() || 'main';
+  const token = $('#token').value.trim(), clave = $('#clave').value.trim(), actual = $('#actual').value.trim();
+  if (!owner || !name || !token || !clave) return err('Completa el repositorio, el token y la contraseña.');
+  if (clave.length < 8) return err('Usa una contraseña de al menos 8 caracteres.');
+  const btn = $('#ok'); btn.disabled = true; let nuevo;
+  try {
+    prog('Verificando la contraseña…');
+    const seg = cfg.seguridad; let seguridad = seg;
+    let maestra = await derivarMaestra(clave, seg.salt, seg.iteraciones);
+    if ((await verificador(maestra)) !== seg.verificador) {
+      if (!actual) { $('#campo-actual').hidden = false; $('#actual').focus(); throw new Error('La contraseña no coincide con la actual. Para cambiarla, escribe también la contraseña actual.'); }
+      const vieja = await derivarMaestra(actual, seg.salt, seg.iteraciones);
+      if ((await verificador(vieja)) !== seg.verificador) throw new Error('La contraseña actual no es correcta.');
+      seguridad = { salt: nuevaSalt(), iteraciones: seg.iteraciones };
+      maestra = await derivarMaestra(clave, seguridad.salt, seguridad.iteraciones);
+      seguridad.verificador = await verificador(maestra);
+    }
+    const repo = new Repo({ owner, name, branch, token });
+    prog('Probando el token…');
+    const info = await repo.info();
+    if (info.permissions && info.permissions.push === false) throw new Error('El token puede leer el repositorio pero no escribir. Dale el permiso Contents: Read and write.');
+    prog('Cifrando el token y guardando la configuración…');
+    nuevo = { repo: { owner, name, branch }, seguridad, tokenCifrado: await cifrar(await claveAES(maestra, 'token'), token) };
+    await repo.commit([{ ruta: 'data/config.json', texto: JSON.stringify(nuevo, null, 2) + '\n' }], 'Configura guardado en línea');
+    prog('');
+    $('#res').innerHTML = '<div class="ok">Listo. En 1 a 2 minutos la app guardará directamente en GitHub.' + (seguridad !== seg ? ' La contraseña cambió: comunícala a los usuarios.' : '') + '</div>';
+    $('#token').value = ''; $('#actual').value = '';
+  } catch (x) {
+    prog(''); err(x.message || String(x));
+    if (nuevo) $('#res').innerHTML = '<details><summary>Guardar manualmente</summary><p>Reemplaza el contenido de <code>data/config.json</code> en GitHub por:</p><pre>' + JSON.stringify(nuevo, null, 2).replace(/</g, '&lt;') + '</pre></details>';
+  } finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>
