@@ -1,7 +1,7 @@
 {
   "repo": {
-    "owner": "",
-    "name": "",
+    "owner": "zijin98",
+    "name": "mangueras-tracking",
     "branch": "main"
   },
   "seguridad": {
@@ -9,5 +9,8 @@
     "iteraciones": 310000,
     "verificador": "Tlrot+ZQsOWissc8vnC9g+bptzXIHa1d3QFHrB6TxCQ="
   },
-  "tokenCifrado": null
+  "tokenCifrado": {
+    "iv": "zkFJcrGxubM9F3Nx",
+    "data": "pca2wQsWapUqZC4rKFZrQLnhHyDuihGS8Fv793JvB2g1NfHKVHsbJ1Qx2GUygmOQtIdbBPklYgzztCrKakmzICRtPsReIYLSI2s378cVX4nrEf4dxQRE64N7R044xkgBX3c4HAz59LMX+joZTw=="
+  }
 }
