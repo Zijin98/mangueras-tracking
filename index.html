@@ -74,7 +74,19 @@ ol.how li{margin-bottom:6px}
 .pzi{position:relative}.pzi img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
 .hs{position:absolute;transform:translate(-50%,-50%);width:2.1%;height:2.9%;min-width:22px;min-height:16px;border-radius:999px;border:2.5px solid;background:rgb(255 255 255/.15);cursor:pointer;padding:0}
 .hs.ok{border-color:#2f8f46;background:rgb(47 143 70/.18)}.hs.prox{border-color:#e08a00;background:rgb(224 138 0/.25)}.hs.venc{border-color:#c8371e;background:rgb(200 55 30/.3)}.hs.nd{border-color:#3b6fd8;background:rgb(59 111 216/.14)}.hs.ret{border-color:#999;border-style:dashed}.hs.no{border-color:#bbb;border-style:dotted;background:none}
-.hs.on{outline:4px solid #111;outline-offset:2px}.hs i{position:absolute;top:-6px;right:-6px;width:12px;height:12px;border-radius:50%;background:#c8371e;border:2px solid #fff}
+.hs.on{outline:4px solid #111;outline-offset:2px}
+.pzi.ed{cursor:crosshair}.pzi.ed .hs,.pzi.ed .an{cursor:pointer}.pzi.mv .hs,.pzi.mv .an{cursor:move;touch-action:none}
+.an{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;z-index:2}.pzi:not(.ed) .an{pointer-events:none}
+.an.pm{border:2.5px solid #111;background:#fff;color:#111;font:800 11px/1 system-ui;padding:3px 5px;border-radius:3px}
+.an.pm::after{content:attr(data-r);display:block;font-weight:600;font-size:9px;margin-top:1px}
+.an.tx{color:#c8371e;font:700 13px/1.2 system-ui;background:rgb(255 255 255/.88);padding:2px 5px;border-radius:3px;border:1px solid #c8371e}
+.hs.nv{box-shadow:0 0 0 3px #fff,0 0 0 5px #7a3ad6}
+svg.plov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+svg.plov polyline{fill:none;stroke:#c8371e;stroke-width:4;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+svg.plov polyline.hit{stroke:transparent;stroke-width:16;pointer-events:stroke}svg.plov polyline.cur{stroke-dasharray:6 5;stroke:#7a3ad6}
+.etb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;background:var(--ink);color:var(--bg);border-radius:4px;margin:8px 0}
+.etb .btn{min-height:40px;padding:6px 12px;background:transparent;color:inherit;border-color:#777}.etb .btn.on{background:#c8371e;border-color:#c8371e;color:#fff}
+.etb select{width:auto;min-height:40px;background:var(--pn);color:var(--ink)}.hs i{position:absolute;top:-6px;right:-6px;width:12px;height:12px;border-radius:50%;background:#c8371e;border:2px solid #fff}
 .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin:8px 0}.lg span{display:inline-flex;align-items:center;gap:6px}.lg b{width:18px;height:12px;border-radius:99px;border:2.5px solid}
 </style>
 <div class="ov" id="ov"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
@@ -89,7 +101,7 @@ const num=v=>v===''||v==null||isNaN(+v)?null:+v;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const daysAgo=f=>{if(!f)return 1e9;const [y,m,d]=f.split('-').map(Number);return (new Date()-new Date(y,m-1,d))/864e5};
 const fmt=n=>n==null?'—':Math.round(n).toLocaleString('es-CO');
-const S={eq:{},mg:{},ev:{},cfg:{baseUrl:'',w:50,h:25,gap:3}};
+const S={eq:{},mg:{},ev:{},pl:{},cfg:{baseUrl:'',w:50,h:25,gap:3}};
 const COL={eq:'equipos',mg:'mangueras',ev:'eventos'};
 let db=null,dl=null,ro=false;
 const NORMAS=['SAE 100R1AT','SAE 100R2AT','SAE 100R12','SAE 100R13','SAE 100R15','EN 853 2SN','EN 856 4SP','EN 856 4SH','SAE 100R7 (termoplástica)','SAE 100R17'];
@@ -100,12 +112,12 @@ const MODOS=['Abrasión / roce','Reventón en cuerpo','Fuga en cápsula / racor'
 
 /* ---------- almacenamiento ---------- */
 /* ---- guardado en GitHub (data/mangueras.json) ---- */
-const FILE='data/mangueras.json',GH={cfg:null,ses:null,busy:false,again:false,mods:null};let BASE={eq:{},mg:{},ev:{},cfg:{}};
+const FILE='data/mangueras.json',GH={cfg:null,ses:null,busy:false,again:false,mods:null};let BASE={eq:{},mg:{},ev:{},pl:{},cfg:{}};
 const clone=o=>JSON.parse(JSON.stringify(o)),sleep=ms=>new Promise(r=>setTimeout(r,ms)),hora=()=>new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
 async function mods(){if(!GH.mods){const [g,c]=await Promise.all([import('./js/github.js'),import('./js/cripto.js')]);GH.mods={...g,...c}}return GH.mods}
-function setFrom(j){const d={eq:j.eq||{},mg:j.mg||{},ev:j.ev||{},cfg:{...S.cfg,...(j.cfg||{})}};BASE=clone(d);Object.assign(S,clone(d))}
-function diff(a,b){const ops=[];for(const k of ['eq','mg','ev']){const A=a[k]||{},B=b[k]||{};for(const id in B)if(JSON.stringify(A[id])!==JSON.stringify(B[id]))ops.push(['set',k,id,B[id]]);for(const id in A)if(!(id in B))ops.push(['del',k,id])}if(JSON.stringify(a.cfg)!==JSON.stringify(b.cfg))ops.push(['cfg',b.cfg]);return ops}
-function applyOps(j,ops){for(const k of ['eq','mg','ev'])j[k]=j[k]||{};for(const o of ops){if(o[0]==='set')j[o[1]][o[2]]=o[3];else if(o[0]==='del')delete j[o[1]][o[2]];else j.cfg=o[1]}return j}
+function setFrom(j){const d={eq:j.eq||{},mg:j.mg||{},ev:j.ev||{},pl:j.pl||{},cfg:{...S.cfg,...(j.cfg||{})}};BASE=clone(d);Object.assign(S,clone(d))}
+function diff(a,b){const ops=[];for(const k of ['eq','mg','ev','pl']){const A=a[k]||{},B=b[k]||{};for(const id in B)if(JSON.stringify(A[id])!==JSON.stringify(B[id]))ops.push(['set',k,id,B[id]]);for(const id in A)if(!(id in B))ops.push(['del',k,id])}if(JSON.stringify(a.cfg)!==JSON.stringify(b.cfg))ops.push(['cfg',b.cfg]);return ops}
+function applyOps(j,ops){for(const k of ['eq','mg','ev','pl'])j[k]=j[k]||{};for(const o of ops){if(o[0]==='set')j[o[1]][o[2]]=o[3];else if(o[0]==='del')delete j[o[1]][o[2]];else j.cfg=o[1]}return j}
 function saveLocal(){clearTimeout(saveLocal.t);saveLocal.t=setTimeout(ghFlush,1200);setSt('Cambios pendientes de guardar…')}
 async function ghLoad(){try{GH.cfg=await (await fetch('data/config.json?t='+Date.now(),{cache:'no-store'})).json()}catch(e){GH.cfg=null}
  try{let txt=null;const tk=sessionStorage.getItem('mg-tk');if(tk&&GH.cfg){const m=await mods();txt=await new m.Repo({...m.datosRepo(GH.cfg),token:tk}).leerTexto(FILE).catch(()=>null)}
@@ -116,12 +128,12 @@ function ghSession(){if(GH.ses)return Promise.resolve(GH.ses);try{const t=sessio
   $('#s_c').onclick=()=>{close();res(null)};
   $('#fs').onsubmit=async ev=>{ev.preventDefault();const e=$('#s_e');e.textContent='Verificando…';try{if(!GH.cfg||!GH.cfg.tokenCifrado){e.textContent='Falta activar el guardado: abre configurar.html (solo administrador).';return}const m=await mods();const s=await m.abrirSesion(val('s_p'),GH.cfg);if(!s){e.textContent='Contraseña incorrecta.';return}if(!s.token){e.textContent='El token guardado no se pudo leer; vuelve a configurar en configurar.html.';return}
    GH.ses={token:s.token,nombre:val('s_n')};try{sessionStorage.setItem('mg-tk',s.token);sessionStorage.setItem('mg-nom',GH.ses.nombre);localStorage.setItem('mg-tec',GH.ses.nombre)}catch(x){}close();res(GH.ses)}catch(x){e.textContent=x.message||String(x)}}})}
-async function ghFlush(){if(GH.busy){GH.again=true;return}const snap=clone({eq:S.eq,mg:S.mg,ev:S.ev,cfg:S.cfg}),ops=diff(BASE,snap);if(!ops.length)return;GH.busy=true;
+async function ghFlush(){if(GH.busy){GH.again=true;return}const snap=clone({eq:S.eq,mg:S.mg,ev:S.ev,pl:S.pl,cfg:S.cfg}),ops=diff(BASE,snap);if(!ops.length)return;GH.busy=true;
  try{const ses=await ghSession();if(!ses){setSt('Cambios descartados (no se ingresó la contraseña).');GH.busy=false;return ghLoad()}
   const m=await mods(),repo=new m.Repo({...m.datosRepo(GH.cfg),token:ses.token});setSt('Guardando en GitHub…');let j;
   for(let i=0;;i++){const txt=await repo.leerTexto(FILE);j=applyOps(txt?JSON.parse(txt):{},ops);const n=ops.length,ej=ops.slice(0,3).map(o=>o[0]==='cfg'?'formato':o[0]+' '+o[2]).join(', ');
    try{await repo.commit([{ruta:FILE,texto:JSON.stringify(j)}],`${n} cambio${n>1?'s':''}: ${ej}${n>3?'…':''} — ${ses.nombre||'sin nombre'}`);break}catch(e){if((e.estado===409||e.estado===422)&&i<4){await sleep(900*(i+1));continue}throw e}}
-  const later=diff(snap,clone({eq:S.eq,mg:S.mg,ev:S.ev,cfg:S.cfg}));setFrom(j);if(later.length){applyOps(S,later);GH.again=true}setSt('Guardado en GitHub · '+hora())}
+  const later=diff(snap,clone({eq:S.eq,mg:S.mg,ev:S.ev,pl:S.pl,cfg:S.cfg}));setFrom(j);if(later.length){applyOps(S,later);GH.again=true}setSt('Guardado en GitHub · '+hora())}
  catch(e){if(e&&e.estado===401){try{sessionStorage.removeItem('mg-tk')}catch(x){}GH.ses=null}setSt('No se pudo guardar: '+(e&&e.message||e));toast('No se pudo guardar en GitHub: '+(e&&e.message||e))}
  finally{GH.busy=false;render();if(GH.again){GH.again=false;saveLocal()}}}
 async function put(k,id,o){S[k]={...S[k],[id]:o};render();if(!db)return saveLocal();try{await db.collection(COL[k]).doc(id).set(o)}catch(e){fail(e)}}
@@ -181,17 +193,50 @@ let PL=null;
 function loadPL(){if(PL)return;PL=[];fetch('planos.json').then(r=>r.json()).then(j=>{PL=j;render()}).catch(()=>{toast('No se pudo cargar el plano')})}
 V.plano=()=>{loadPL();const eqs=[...new Set(hoses().map(h=>h.eq))].sort();const s=V.pl||(V.pl={eq:eqs[0]||'',id:'BG00773333',z:1,sel:''});if(!s.eq&&eqs[0])s.eq=eqs[0];
  if(!PL||!PL.length)return'<h2>Seleccionar desde el plano</h2><p class="note">Cargando planos…</p>';const P=PL.find(p=>p.id===s.id)||PL[0];const evc={};Object.values(S.ev).forEach(e=>{if(e.tipo==='Falla')evc[e.mg]=(evc[e.mg]||0)+1});
- const btn=P.hits.map(t=>{const id=s.eq+'-'+t.c+'-'+t.r,h=S.mg[id],st=h?state(h):'no';return`<button class="hs ${st}${s.sel===id?' on':''}" style="left:${t.x}%;top:${t.y}%" data-hs="${esc(id)}" title="Línea ${esc(t.r)}" aria-label="Línea ${esc(t.r)}">${evc[id]?'<i></i>':''}</button>`}).join('');
+ const R=plRecs(P.id,s.eq),hits=plHits(P,R);
+ const btn=hits.map(t=>{const id=s.eq+'-'+t.c+'-'+t.r,h=S.mg[id],st=h?state(h):'no';return`<button class="hs ${st}${s.sel===id?' on':''}${t.rec&&t.nuevo?' nv':''}" style="left:${t.x}%;top:${t.y}%" data-hs="${esc(id)}" data-c="${esc(t.c)}" data-r="${esc(t.r)}"${t.rec?` data-rec="${esc(t.rec)}"`:''} title="Línea ${esc(t.r)}" aria-label="Línea ${esc(t.r)}">${evc[id]?'<i></i>':''}</button>`}).join('')
+  +R.filter(r=>r.tipo==='pm').map(r=>`<div class="an pm" data-an="${esc(r.id)}" data-r="${esc(r.ref||'')}" style="left:${r.x}%;top:${r.y}%" title="Pasamuros ${esc(r.ref||'')} · ${esc(r.by||'')} ${esc(r.fecha||'')}">PM</div>`).join('')
+  +R.filter(r=>r.tipo==='tx').map(r=>`<div class="an tx" data-an="${esc(r.id)}" style="left:${r.x}%;top:${r.y}%" title="${esc(r.by||'')} ${esc(r.fecha||'')}">${esc(r.txt)}</div>`).join('')
+  +`<svg class="plov" viewBox="0 0 100 100" preserveAspectRatio="none">${R.filter(r=>r.tipo==='tr').map(r=>{const pt=r.pts.map(q=>q.join(',')).join(' ');return`<polyline points="${pt}"/><polyline class="hit" points="${pt}" data-an="${esc(r.id)}"/>`}).join('')}${s.ed&&s.tool==='tr'&&s.tr&&s.tr.length?`<polyline class="cur" points="${s.tr.map(q=>q.join(',')).join(' ')}"/>`:''}</svg>`;
  const h=S.mg[s.sel],l=h&&life(h);
  return`<h2>Seleccionar desde el plano</h2><p class="note">Plano hidráulico Sandvik del DS311. Toca el número de línea para ver la manguera; el color muestra su estado en el equipo elegido.</p>
  <div class="tools"><select id="ple" aria-label="Equipo">${eqs.map(e=>`<option ${e===s.eq?'selected':''}>${esc(e)}</option>`).join('')}</select><select id="plp" aria-label="Plano">${PL.map(p=>`<option value="${p.id}" ${p.id===P.id?'selected':''}>${esc(p.name)} (${p.id})</option>`).join('')}</select>
- <span style="display:flex;gap:6px;flex:0 0 auto"><button class="btn" data-act="zo" aria-label="Alejar">−</button><button class="btn" data-act="zf">Ajustar</button><button class="btn" data-act="zi" aria-label="Acercar">+</button></span></div>
+ <span style="display:flex;gap:6px;flex:0 0 auto"><button class="btn" data-act="zo" aria-label="Alejar">−</button><button class="btn" data-act="zf">Ajustar</button><button class="btn" data-act="zi" aria-label="Acercar">+</button>${s.ed?'':'<button class="btn pri" data-act="edon">Editar plano</button>'}</span></div>
+ ${s.ed?`<div class="etb"><b style="margin-right:6px">Editando</b>${[['mov','Mover'],['num','+ Línea'],['pm','Pasamuros'],['tr','Trazo'],['tx','Texto'],['del','Borrar']].map(([k,v])=>`<button class="btn${s.tool===k?' on':''}" data-act="tool" data-t="${k}">${v}</button>`).join('')}${s.tool==='tr'&&s.tr&&s.tr.length?`<button class="btn on" data-act="trok">Terminar trazo (${s.tr.length})</button><button class="btn" data-act="trno">Cancelar trazo</button>`:''}<label style="display:flex;gap:6px;align-items:center;margin-left:auto">Aplica a<select id="esc"><option value="eq" ${s.scope!=='*'?'selected':''}>Solo ${esc(s.eq)}</option><option value="*" ${s.scope==='*'?'selected':''}>Todos los equipos</option></select></label><button class="btn" data-act="edoff">Listo</button></div><p class="note" style="margin:0 0 8px">${{mov:'Arrastra un número, pasamuros o texto a su nueva posición.',num:'Toca el plano donde va el número de la línea nueva.',pm:'Toca el punto donde se instaló el pasamuros.',tr:'Toca punto por punto la ruta de la manguera y pulsa “Terminar trazo”.',tx:'Toca donde quieres poner la nota.',del:'Toca el elemento que quieres quitar. Las líneas del plano original quedan ocultas, no se borran.'}[s.tool]}</p>`:''}
  <div class="lg"><span><b style="border-color:#2f8f46"></b>En servicio</span><span><b style="border-color:#e08a00"></b>Por vencer</span><span><b style="border-color:#c8371e"></b>Vencida</span><span><b style="border-color:#3b6fd8"></b>Sin datos de vida</span><span><b style="border-color:#999;border-style:dashed"></b>Retirada</span><span><b style="border-color:#bbb;border-style:dotted"></b>No cargada</span><span><b style="border:0;width:12px;height:12px;background:#c8371e"></b>Con fallas</span></div>
- <div class="plw"><div class="pz" id="pz"><div class="pzi" style="width:${s.z*100}%"><img src="${esc(P.img)}" alt="Plano ${esc(P.id)}" draggable="false">${btn}</div></div>
+ <div class="plw"><div class="pz" id="pz"><div class="pzi${s.ed?' ed'+(s.tool==='mov'?' mv':''):''}" style="width:${s.z*100}%"><img src="${esc(P.img)}" alt="Plano ${esc(P.id)}" draggable="false">${btn}</div></div>
  <div class="card">${h?`<p class="note" style="margin:0">Línea ${esc(s.sel.split('-').pop())} · ${esc(h.zona)}</p><h3 style="font-size:26px;margin:4px 0 8px">${esc(h.id)}</h3><p style="margin:0 0 8px">${tagH(h)}</p>${l?barH(h)+`<p class="note">${l.pct.toFixed(0)} % de vida · quedan ${fmt(l.rest)} h</p>`:''}
  <dl class="sp" style="margin:10px 0">${[['Norma',h.norma],['Diámetro',h.dash],['Longitud',h.long?h.long+' mm':''],['Conexiones',h.conA],['Repuesto',h.cod],['Fallas',evc[h.id]||0]].filter(x=>x[1]!==''&&x[1]!=null).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
  <div class="acts" style="margin:0"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="#h-${esc(h.id)}">Abrir ficha</a><button class="btn" data-act="lab1" data-id="${esc(h.id)}">Imprimir etiqueta</button></div>`
- :s.sel?`<p class="note" style="margin:0">Línea ${esc(s.sel.split('-').pop())} · plano ${esc(P.id)}</p><h3 style="font-size:24px;margin:4px 0 8px">${esc(s.sel)}</h3><p class="note">Esta manguera no tiene número de parte en el catálogo y aún no está cargada en ${esc(s.eq)}.</p><button class="btn pri" data-act="addhs">Agregar esta manguera</button>`:'<h3>Toca una línea en el plano</h3><p class="note">Usa + y − para acercar y desplázate por el plano.</p>'}</div></div>`};
+ :s.sel&&!s.ed?`<p class="note" style="margin:0">Línea ${esc(s.sel.split('-').pop())} · plano ${esc(P.id)}</p><h3 style="font-size:24px;margin:4px 0 8px">${esc(s.sel)}</h3><p class="note">Esta manguera no tiene número de parte en el catálogo y aún no está cargada en ${esc(s.eq)}.</p><button class="btn pri" data-act="addhs">Agregar esta manguera</button>`:'<h3>Toca una línea en el plano</h3><p class="note">Usa + y − para acercar y desplázate por el plano.</p>'}</div></div>
+ ${plLog(P)}`};
+const CODES={BG00773333:['CBO','BOO'],'77018693':['BDR','SLU'],BT00002658:['SBH','SWX'],'77018750':['WIB'],'77018744':['AMB']};
+const ZON={CBO:'Brazo B26XLB – lado carrier',BOO:'Brazo B26XLB',BDR:'Brazo B26XLB – perforación',SLU:'Lubricación de culata (SLU) – brazo',SBH:'SBH 307 (cuello de ganso) – RD314 / H200',SWX:'SBH 307 – opción Swellex',WIB:'Brazo – opción WIB',AMB:'Brazo – opción niebla aire-agua'};
+function plRecs(pid,eq){return Object.values(S.pl||{}).filter(r=>r.plano===pid&&(r.eqs||[]).some(e=>e==='*'||e===eq))}
+function plHits(P,R){const ov={},hide=new Set();R.forEach(r=>{const k=r.c+'-'+r.r;if(r.tipo==='num')ov[k]=r;if(r.tipo==='hide')hide.add(k)});const seen=new Set(),out=[];
+ for(const t of P.hits){const k=t.c+'-'+t.r;if(hide.has(k))continue;if(ov[k]){if(seen.has(k))continue;seen.add(k);out.push({...t,x:ov[k].x,y:ov[k].y,rec:ov[k].id})}else out.push(t)}
+ for(const k in ov)if(!P.hits.some(t=>t.c+'-'+t.r===k)&&!hide.has(k))out.push({c:ov[k].c,r:ov[k].r,x:ov[k].x,y:ov[k].y,rec:ov[k].id,nuevo:1});return out}
+function plLog(P){const L=Object.values(S.pl||{}).filter(r=>r.plano===P.id).sort((a,b)=>(b.ts||0)-(a.ts||0));if(!L.length)return'';const T={num:'Línea',pm:'Pasamuros',tr:'Trazo',tx:'Nota',hide:'Línea oculta'};
+ return`<details class="card" style="margin-top:16px"><summary><b>Cambios hechos a este plano (${L.length})</b></summary><div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Cambio</th><th>Aplica a</th><th>Por</th><th></th></tr></thead><tbody>${L.map(r=>`<tr><td>${esc(r.fecha||'')}</td><td>${T[r.tipo]||r.tipo}${r.r?' '+esc(r.r):''}${r.ref?' · '+esc(r.ref):''}${r.txt?' · '+esc(r.txt):''}</td><td>${(r.eqs||[]).includes('*')?'Todos':esc((r.eqs||[]).join(', '))}</td><td>${esc(r.by||'')}</td><td><button class="btn" data-act="pldel" data-id="${esc(r.id)}">Quitar</button></td></tr>`).join('')}</tbody></table></div></details>`}
+function plNew(o){const s=V.pl,id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);let by='';try{by=sessionStorage.getItem('mg-nom')||localStorage.getItem('mg-tec')||''}catch(e){}
+ return put('pl',id,{id,plano:s.id,eqs:s.scope==='*'?['*']:[s.eq],by,fecha:today(),ts:Date.now(),...o})}
+function pct(ev){const z=$('.pzi').getBoundingClientRect();return[+((ev.clientX-z.left)/z.width*100).toFixed(3),+((ev.clientY-z.top)/z.height*100).toFixed(3)]}
+function edClick(ev){const s=V.pl,[x,y]=pct(ev),t=s.tool;
+ if(t==='num'){const cs=CODES[s.id]||['SBH'];open(`<h2>Línea nueva en el plano</h2><p class="note">Aplica a ${s.scope==='*'?'todos los equipos':esc(s.eq)}. Después tócala (fuera del modo edición) para crear su ficha.</p><form id="fn"><div class="fm"><label>Número de línea<input id="n_r" required pattern="[A-Za-z0-9]{1,8}" placeholder="675A"></label><label>Juego<select id="n_c">${cs.map(c=>`<option value="${c}">${c} · ${esc(ZON[c]||'')}</option>`).join('')}</select></label></div><div class="fmb"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Agregar</button></div></form>`);
+  $('#fn').onsubmit=e=>{e.preventDefault();const r=val('n_r').toUpperCase();if(!/^[A-Z0-9]{1,8}$/.test(r))return toast('Usa solo letras y números');close();plNew({tipo:'num',c:val('n_c'),r,x,y})};return}
+ if(t==='pm'){open(`<h2>Pasamuros</h2><form id="fp"><div class="fm"><label>Referencia o tipo<input id="p_r" placeholder="JIC 3/4 pasamuros"></label><label>Líneas que une<input id="p_l" placeholder="675 / 675A"></label></div><div class="fmb"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Agregar</button></div></form>`);
+  $('#fp').onsubmit=e=>{e.preventDefault();close();plNew({tipo:'pm',ref:[val('p_r'),val('p_l')].filter(Boolean).join(' · '),x,y})};return}
+ if(t==='tx'){open(`<h2>Nota en el plano</h2><form id="fx"><div class="fm"><label class="w">Texto<input id="x_t" required maxlength="80"></label></div><div class="fmb"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Agregar</button></div></form>`);
+  $('#fx').onsubmit=e=>{e.preventDefault();if(!val('x_t'))return;close();plNew({tipo:'tx',txt:val('x_t'),x,y})};return}
+ if(t==='tr'){s.tr=(s.tr||[]).concat([[x,y]]);render();return}
+ if(t==='del'){const a=ev.target.closest('[data-an]');if(a){del('pl',a.dataset.an);return}const b=ev.target.closest('[data-hs]');if(b){const rec=b.dataset.rec&&S.pl[b.dataset.rec];if(rec&&!P0().hits.some(q=>q.c===rec.c&&String(q.r)===String(rec.r))){del('pl',rec.id);return}plNew({tipo:'hide',c:b.dataset.c,r:b.dataset.r});return}}}
+function P0(){return(PL||[]).find(p=>p.id===V.pl.id)}
+let DRG=null;
+document.addEventListener('pointerdown',ev=>{const s=V.pl;if(!s||!s.ed||s.tool!=='mov')return;const el=ev.target.closest('.pzi [data-hs],.pzi .an[data-an]');if(!el)return;ev.preventDefault();DRG={el,moved:false};el.setPointerCapture&&el.setPointerCapture(ev.pointerId)});
+document.addEventListener('pointermove',ev=>{if(!DRG)return;const [x,y]=pct(ev);DRG.el.style.left=x+'%';DRG.el.style.top=y+'%';DRG.moved=true;DRG.x=x;DRG.y=y});
+document.addEventListener('pointerup',()=>{if(!DRG)return;const d=DRG;DRG=null;if(!d.moved)return;const el=d.el;
+ if(el.dataset.an){const r=S.pl[el.dataset.an];if(r)put('pl',r.id,{...r,x:d.x,y:d.y})}
+ else{const r=el.dataset.rec&&S.pl[el.dataset.rec];if(r)put('pl',r.id,{...r,x:d.x,y:d.y});else plNew({tipo:'num',c:el.dataset.c,r:el.dataset.r,x:d.x,y:d.y})}});
 V.posiciones=()=>{const f=V.f||(V.f={q:'',eq:'',st:''});const eqs=Object.keys(S.eq).sort();
  const L=hoses().filter(h=>(!f.eq||h.eq===f.eq)&&(!f.st||state(h)===f.st)&&(!f.q||[h.id,h.zona,h.func,h.norma,h.cod].join(' ').toLowerCase().includes(f.q.toLowerCase())));
  return`<h2>Posiciones de manguera</h2><p class="note">Cada posición es un punto fijo del equipo (su etiqueta y QR no cambian); cada reemplazo suma una generación a su historial.</p>
@@ -328,17 +373,23 @@ function render(){const hs=location.hash.slice(1)||'tablero';let html;
  const q=$('#fq');if(q)q.oninput=()=>{V.f.q=q.value;clearTimeout(render.t);render.t=setTimeout(()=>{render();const n=$('#fq');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)}}
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id==='fe'){V.f.eq=t.value;render()}if(t.id==='fs'){V.f.st=t.value;render()}if(t.id==='lfe'){V.lf.eq=t.value;render()}
- if(t.id==='ple'){V.pl.eq=t.value;V.pl.sel='';render()}if(t.id==='plp'){V.pl.id=t.value;V.pl.sel='';V.pl.z=1;V.pl.sx=V.pl.sy=0;render()}
+ if(t.id==='esc'){V.pl.scope=t.value;render()}if(t.id==='ple'){V.pl.eq=t.value;V.pl.sel='';render()}if(t.id==='plp'){V.pl.id=t.value;V.pl.sel='';V.pl.z=1;V.pl.sx=V.pl.sy=0;render()}
  if(t.id==='psel'&&t.value){setPrn(t.value);render()}
  if(t.dataset.sel!=null){V.lf.sel[t.dataset.sel]=t.checked;render()}
  if(t.dataset.horo){const e=S.eq[t.dataset.horo];const v=num(t.value);if(e&&v!=null&&v!==e.horo){if(v<(+e.horo||0)&&!t.dataset.ok){t.dataset.ok=1;toast('El valor es menor que el anterior; cámbialo otra vez para confirmar.');return}put('eq',e.id,{...e,horo:v,upd:today()});toast('Horómetro de '+e.id+' actualizado')}}});
-document.addEventListener('click',async ev=>{const hb=ev.target.closest('[data-hs]');if(hb){V.pl.sel=hb.dataset.hs;render();return}const r=ev.target.closest('[data-go]');if(r&&!ev.target.closest('button,input,a')){location.hash=r.dataset.go;return}
+document.addEventListener('click',async ev=>{if(V.pl&&V.pl.ed&&ev.target.closest('.pzi')){if(V.pl.tool!=='mov')edClick(ev);return}const hb=ev.target.closest('[data-hs]');if(hb){V.pl.sel=hb.dataset.hs;render();return}const r=ev.target.closest('[data-go]');if(r&&!ev.target.closest('button,input,a')){location.hash=r.dataset.go;return}
  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,cur=location.hash.slice(3);
  if(a==='close')close();if(a==='newh')formH();if(a==='edith')formH({...S.mg[id]});if(a==='neweq')formEq();if(a==='editeq')formEq({...S.eq[id]});if(a==='ev')formEv(cur,b.dataset.t);
  if(a==='delh'){if(b.dataset.c){close();await del('mg',id);for(const e of evs(id))await del('ev',e.id);location.hash='posiciones'}else{b.dataset.c=1;b.textContent='Confirmar: eliminar con historial'}}
  if(a==='deleq'){if(hoses().some(h=>h.eq===id))return toast('Primero elimina o mueve las posiciones de este equipo.');if(b.dataset.c){close();del('eq',id)}else{b.dataset.c=1;b.textContent='Confirmar eliminación'}}
  if(a==='lab1'){V.lf={eq:S.mg[id].eq,sel:{[id]:true}};if(!window.claude)browserPrint([S.mg[id]]);else if(dk&&dk.fs&&P.name){printRaw(tspl([S.mg[id]]),1)}else location.hash='etiquetas'}
  if(a==='impcat'&&!IMP.run)importCat();
+ if(a==='edon'){Object.assign(V.pl,{ed:true,tool:V.pl.tool||'num',scope:V.pl.scope||'eq',tr:[],sel:''});render()}
+ if(a==='edoff'){V.pl.ed=false;V.pl.tr=[];render()}
+ if(a==='tool'){V.pl.tool=b.dataset.t;V.pl.tr=[];render()}
+ if(a==='trno'){V.pl.tr=[];render()}
+ if(a==='trok'){const t=V.pl.tr||[];V.pl.tr=[];if(t.length<2){toast('El trazo necesita al menos 2 puntos');render()}else plNew({tipo:'tr',pts:t})}
+ if(a==='pldel'){if(b.dataset.c)del('pl',id);else{b.dataset.c=1;b.textContent='Confirmar'}}
  if(a==='zi'||a==='zo'||a==='zf'){const pz=$('#pz'),s=V.pl,old=s.z;s.z=a==='zf'?1:Math.max(1,Math.min(6,s.z*(a==='zi'?1.5:1/1.5)));const cx=(pz.scrollLeft+pz.clientWidth/2)/old,cy=(pz.scrollTop+pz.clientHeight/2)/old;V.pl.sx=cx*s.z-pz.clientWidth/2;V.pl.sy=cy*s.z-pz.clientHeight/2;render()}
  if(a==='addhs'){const s=V.pl,P=(PL||[]).find(p=>p.id===s.id),parts=s.sel.split('-'),r=parts.pop(),c=parts.pop();const zon={CBO:'Brazo B26XLB – lado carrier',BOO:'Brazo B26XLB',BDR:'Brazo B26XLB – perforación',SLU:'Lubricación de culata (SLU) – brazo',SBH:'SBH 307 (cuello de ganso) – RD314 / H200',SWX:'SBH 307 – opción Swellex',WIB:'Brazo – opción WIB',AMB:'Brazo – opción niebla aire-agua'}[c]||'';
   formH({id:s.sel,eq:s.eq,zona:zon,func:'Línea '+r+' – esquema '+(P?P.id:''),gen:1,estado:'Activa',inst:'',vida:null,notas:'Línea del plano sin número de parte en el catálogo DS311.'},true);V.pl.back=1}
@@ -361,7 +412,7 @@ const use=n=>window.claude&&typeof window.claude.use==='function'?window.claude.
 use('downloads').then(d=>{dl=d;render()});
 use('desktop').then(async d=>{dk=d;if(!d)return render();if(d.fs){try{win=(await d.os.platform())==='win32'}catch(e){}d.app.dock.setIcon(drawIcon()).catch(()=>{});render()}else{try{P.inst=await d.install.state()}catch(e){}render()}});
 ghLoad();addEventListener('qrready',()=>render());
-addEventListener('beforeunload',e=>{if(GH.busy||diff(BASE,{eq:S.eq,mg:S.mg,ev:S.ev,cfg:S.cfg}).length){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(GH.busy||diff(BASE,{eq:S.eq,mg:S.mg,ev:S.ev,pl:S.pl,cfg:S.cfg}).length){e.preventDefault();e.returnValue=''}});
 }
 </script>
 </body>
